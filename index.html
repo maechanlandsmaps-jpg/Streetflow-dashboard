@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>แดชบอร์ดถนนคนเดิน แม่จัน</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:light;
+  --bg:#f4f1ee; --surface:#ffffff; --line:#e6e0db; --grid:#ece7e2;
+  --text:#191919; --text2:#666666; --brand:#6d4c41;
+  --s1:#257de0; --s2:#f47230; --s3:#00b894; --seq:#257de0; --seq-soft:#cce3fd;
+  --good:#006c10; --crit:#dc3c3d;
+}
+@media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])){
+  color-scheme:dark; --bg:#121212; --surface:#191919; --line:#2c2c2c; --grid:#2a2a2a;
+  --text:#efefef; --text2:#9c9c9c; --brand:#bcaaa4; --s1:#338ced; --s2:#e76624; --s3:#00a888;
+  --seq:#338ced; --seq-soft:#1b3a5c; --good:#0aac23; --crit:#eb6263;}}
+:root[data-theme="dark"]{color-scheme:dark; --bg:#121212; --surface:#191919; --line:#2c2c2c; --grid:#2a2a2a;
+  --text:#efefef; --text2:#9c9c9c; --brand:#bcaaa4; --s1:#338ced; --s2:#e76624; --s3:#00a888;
+  --seq:#338ced; --seq-soft:#1b3a5c; --good:#0aac23; --crit:#eb6263;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:'Sarabun',system-ui,sans-serif;font-size:15px;line-height:1.45}
+.wrap{max-width:1180px;margin:0 auto;padding:16px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:14px}
+h1{font-size:20px;margin:0;color:var(--brand)} h1 small{display:block;font-size:13px;font-weight:400;color:var(--text2)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+input,select,button{font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:7px 10px}
+button{cursor:pointer} button.pri{background:var(--brand);color:#fff;border-color:var(--brand)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:var(--surface)} .seg button.on{background:var(--brand);color:#fff}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px}
+.grid{display:grid;gap:12px}
+.kpis{grid-template-columns:repeat(4,1fr);margin-bottom:12px}
+@media(max-width:860px){.kpis{grid-template-columns:repeat(2,1fr)}}
+.kpi small{color:var(--text2);display:block}
+.kpi b{font-size:28px;font-weight:700;display:block;line-height:1.2}
+.kpi.hero{grid-column:span 2;background:var(--brand);border-color:var(--brand);color:#fff}
+.kpi.hero small{color:#ffffffcc}.kpi.hero b{font-size:40px}
+.kpi span{font-size:13px;color:var(--text2)} .kpi.hero span{color:#ffffffcc}
+.two{grid-template-columns:repeat(auto-fit,minmax(340px,1fr));margin-bottom:12px}
+h2{font-size:16px;margin:0 0 10px}
+.row{display:grid;grid-template-columns:70px 1fr 170px;gap:8px;align-items:center;margin:7px 0}
+.row .name{font-weight:600}.row .val{text-align:right;font-variant-numeric:tabular-nums}
+.track{height:14px;background:var(--grid);border-radius:7px;overflow:hidden}
+.fill{height:100%;background:var(--seq);border-radius:0 4px 4px 0;min-width:2px}
+.cols{display:flex;align-items:flex-end;gap:6px;height:170px;border-bottom:1px solid var(--line);padding-top:8px}
+.col{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%}
+.col i{display:block;width:100%;max-width:34px;background:var(--seq);border-radius:4px 4px 0 0;min-height:2px}
+.col.sel i{background:var(--s2)}
+.xl{display:flex;gap:6px;font-size:12px;color:var(--text2)} .xl span{flex:1;text-align:center}
+.split{display:flex;height:22px;border-radius:6px;overflow:hidden;gap:2px;margin:8px 0}
+.split i{display:block}
+.lg{display:flex;gap:16px;flex-wrap:wrap;font-size:14px}.lg b{font-variant-numeric:tabular-nums}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{position:sticky;top:0;background:var(--surface);text-align:left;color:var(--text2);font-weight:600;border-bottom:1px solid var(--line);padding:8px 6px}
+td{padding:7px 6px;border-bottom:1px solid var(--grid)} td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+tr.void td{text-decoration:line-through;color:var(--text2)}
+.tw{max-height:420px;overflow:auto}
+.muted{color:var(--text2)} .err{color:var(--crit)}
+#login{max-width:360px;margin:12vh auto}
+#login input{width:100%;margin:6px 0}
+#tip{position:fixed;pointer-events:none;background:var(--text);color:var(--bg);padding:5px 9px;border-radius:6px;font-size:13px;display:none;z-index:9}
+.hide{display:none!important}
+@media(max-width:560px){.kpi.hero{grid-column:span 2}.kpi b{font-size:22px}.row{grid-template-columns:56px 1fr 128px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div id="login" class="card hide">
+  <h1>แดชบอร์ดการจัดเก็บเงิน<small>เทศบาลตำบลแม่จัน — สำหรับผู้บริหาร</small></h1>
+  <p class="muted">เข้าสู่ระบบด้วยบัญชีผู้ชมที่ได้รับจากผู้ดูแลระบบ</p>
+  <input id="u" placeholder="ชื่อผู้ใช้" autocomplete="username">
+  <input id="p" type="password" placeholder="รหัสผ่าน" autocomplete="current-password">
+  <button class="pri" id="go" style="width:100%">เข้าสู่ระบบ</button>
+  <p id="lerr" class="err"></p>
+</div>
+
+<div id="app" class="hide">
+<header>
+  <h1>แดชบอร์ดการจัดเก็บค่ารักษาความสะอาด<small>โครงการถนนคนเดิน เทศบาลตำบลแม่จัน · <span id="stamp"></span></small></h1>
+  <div class="ctl">
+    <div class="seg"><button id="mDay" class="on">รายวัน</button><button id="mMonth">รายเดือน</button></div>
+    <input type="date" id="dPick"><input type="month" id="mPick" class="hide">
+    <button id="rf">รีเฟรช</button><button id="csv">ดาวน์โหลด CSV</button><button id="out">ออกจากระบบ</button>
+  </div>
+</header>
+<div id="msg" class="muted"></div>
+<section class="grid kpis" id="kpis"></section>
+<section class="grid two">
+  <div class="card"><h2>ความคืบหน้าแยกตามโซน (ล็อกที่เก็บได้ / ล็อกทั้งหมด)</h2><div id="zones"></div></div>
+  <div class="card"><h2>ยอดเงินแยกตามช่วงเวลา (บาท)</h2><div id="hours"></div></div>
+</section>
+<section class="grid two">
+  <div class="card"><h2>แนวโน้มยอดเก็บรายวันตลาด (บาท)</h2><div id="trend"></div></div>
+  <div class="card"><h2>ผู้เก็บเงิน และ วิธีชำระ</h2><div id="coll"></div><div id="pay" style="margin-top:14px"></div></div>
+</section>
+<section class="card">
+  <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px">
+    <h2 style="margin:0">รายการใบเสร็จ</h2><input id="q" placeholder="ค้นหา เลขที่ / ล็อก / ชื่อ / ผู้เก็บ">
+  </div>
+  <div class="tw"><table><thead><tr><th>เวลา</th><th>เลขที่</th><th>ล็อก</th><th>ผู้ชำระ</th><th class="n">ยอด</th><th>ชำระ</th><th>ผู้เก็บ</th></tr></thead><tbody id="tb"></tbody></table></div>
+</section>
+</div>
+</div>
+<div id="tip"></div>
+
+<script>
+/* ===== ตั้งค่า (publishable key ปลอดภัยที่จะอยู่ในหน้าเว็บ ห้ามใส่ secret/service_role) ===== */
+const SUPABASE_URL = 'https://rrewyyrhdnpnfhnevklc.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_gMeYZ943IebQPNr_dI82GA_Yr_8R0_q';
+const DOMAIN = '@maejan.local';
+const TOTAL_LOTS_FALLBACK = 774;
+
+/* true = ใครก็ได้เปิดดูสรุปได้ ไม่ต้องล็อกอิน (ต้องรัน 04_public_dashboard.sql) · false = ต้องล็อกอินด้วยบัญชีผู้ชม */
+const PUBLIC_MODE = true;
+const DEMO = new URLSearchParams(location.search).has('demo');
+const $ = id => document.getElementById(id);
+const nf = new Intl.NumberFormat('th-TH');
+const fmt = n => nf.format(Math.round(n));
+const ymd = d => d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const thDate = s => { const [y,m,d]=s.split('-').map(Number); return new Date(y,m-1,d).toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'2-digit'}); };
+const esc = s => String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ===== เซสชัน ===== */
+let sess = null;
+try { sess = JSON.parse(sessionStorage.getItem('sess')||'null'); } catch(e){}
+async function login(user, pass){
+  const email = user.includes('@') ? user.trim() : user.trim()+DOMAIN;
+  const r = await fetch(SUPABASE_URL+'/auth/v1/token?grant_type=password',{method:'POST',
+    headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({email,password:pass})});
+  const j = await r.json();
+  if(!r.ok) throw new Error(j.error_description||j.msg||'เข้าสู่ระบบไม่สำเร็จ');
+  sess = {token:j.access_token, refresh:j.refresh_token, exp:Date.now()+j.expires_in*1000};
+  try{sessionStorage.setItem('sess',JSON.stringify(sess));}catch(e){}
+}
+async function refresh(){
+  if(!sess?.refresh) throw new Error('หมดอายุ');
+  const r = await fetch(SUPABASE_URL+'/auth/v1/token?grant_type=refresh_token',{method:'POST',
+    headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:sess.refresh})});
+  const j = await r.json(); if(!r.ok) throw new Error('หมดอายุ');
+  sess = {token:j.access_token, refresh:j.refresh_token, exp:Date.now()+j.expires_in*1000};
+  try{sessionStorage.setItem('sess',JSON.stringify(sess));}catch(e){}
+}
+async function api(path){
+  if(DEMO) return demoApi(path);
+  if(sess && Date.now()>sess.exp-60000) await refresh();
+  const out=[]; const page=1000;
+  for(let from=0;;from+=page){
+    const r = await fetch(SUPABASE_URL+'/rest/v1/'+path,{headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+sess.token,
+      'Range-Unit':'items',Range:from+'-'+(from+page-1)}});
+    if(r.status===401) throw new Error('AUTH');
+    if(!r.ok) throw new Error('โหลดข้อมูลไม่สำเร็จ ('+r.status+')');
+    const rows = await r.json(); out.push(...rows); if(rows.length<page) break;
+  }
+  return out;
+}
+
+async function rpc(name,args){
+  if(DEMO) return demoRpc(name,args);
+  const out=[]; const page=1000;
+  for(let from=0;;from+=page){
+    const r = await fetch(SUPABASE_URL+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json',
+      'Range-Unit':'items',Range:from+'-'+(from+page-1)},body:JSON.stringify(args||{})});
+    if(!r.ok) throw new Error('โหลดข้อมูลไม่สำเร็จ ('+r.status+') — ตรวจว่ารัน 04_public_dashboard.sql แล้ว');
+    const j = await r.json(); if(!Array.isArray(j)) return j;
+    out.push(...j); if(j.length<page) break;
+  }
+  return out;
+}
+function demoRpc(name,args){
+  const {rec,zones}=demoData();
+  if(name==='pub_zone_totals') return Object.entries(zones).map(([zone,lots])=>({zone,lots}));
+  if(name==='pub_latest_date') return rec.map(r=>r.paid_date).sort().pop();
+  if(name==='pub_trend'){const m={}; rec.filter(r=>r.kind==='payment'&&r.status!=='void').forEach(r=>m[r.paid_date]=(m[r.paid_date]||0)+r.amount); return Object.entries(m).map(([paid_date,amount])=>({paid_date,amount}));}
+  return rec.filter(r=>r.paid_date>=args.p_from&&r.paid_date<=args.p_to).map(r=>({...r,lots:r.kind==='payment'?lotsOf(r):0,store_name:undefined,receipt_no:undefined}));
+}
+
+/* ===== ข้อมูลตัวอย่าง (?demo=1) ===== */
+let _demo=null;
+function demoData(){
+  if(_demo) return _demo; let seed=7; const rnd=()=> (seed=(seed*16807)%2147483647)/2147483647;
+  const zones={A:137,B:178,C:240,D:207,E:7,F:5}; const rec=[]; const days=[];
+  const base=new Date(); base.setDate(base.getDate()-((base.getDay()+1)%7)); // เสาร์ล่าสุด
+  for(let w=0;w<10;w++){ const d=new Date(base); d.setDate(d.getDate()-7*w); days.push(ymd(d)); }
+  const names=['สมชาย','สมหญิง','มานะ','ชูใจ','วิไล','ประเสริฐ','สุนทร','อรทัย'], cols=['นางชลาลัย ทาทอง','นายสมศักดิ์ ใจดี','น.ส.พิมพ์ใจ แก้วมา'];
+  let n=1; days.forEach((day,wi)=>{ Object.entries(zones).forEach(([z,cnt])=>{ const rate=(0.55+rnd()*0.35)*(wi===0?1:1);
+    for(let i=1;i<=cnt;i++){ const r=rnd(); if(r>rate){ if(r>0.97) rec.push({receipt_no:'HISTORY-'+(n++),kind:'status',status:'active',paid_date:day,paid_time:'17:00',zone:z,stall_id:String(i),amount:0,method:'ลา (หยุดขาย)',cash_amount:0,transfer_amount:0,cleaning_fee:0,electricity_fee:0,collector:cols[0],store_name:''}); continue; }
+      const multi=rnd()<0.06?2+Math.floor(rnd()*2):1, elec=rnd()<0.3?10*multi:0, rent=30*multi, tr=rnd()<0.25;
+      const h=17+Math.floor(rnd()*4), m=Math.floor(rnd()*60);
+      rec.push({receipt_no:String(n++).padStart(5,'0')+'/2570',kind:'payment',status:rnd()<0.01?'void':'active',paid_date:day,paid_time:h+':'+String(m).padStart(2,'0'),
+        zone:z,stall_id:String(i),lot_code:z+'-'+String(i).padStart(3,'0'),actual_lot:multi>1?Array.from({length:multi},(_,k)=>z+'-'+String(i+k).padStart(3,'0')).join(', '):'',
+        store_name:'นาย'+names[Math.floor(rnd()*8)]+' '+names[Math.floor(rnd()*8)],amount:rent+elec,method:tr?'TRANSFER':'CASH',
+        cash_amount:tr?0:rent+elec,transfer_amount:tr?rent+elec:0,cleaning_fee:rent,electricity_fee:elec,collector:cols[Math.floor(rnd()*3)]});
+    }});});
+  _demo={rec,zones}; return _demo;
+}
+function demoApi(path){
+  const {rec,zones}=demoData();
+  if(path.startsWith('shops')) return Object.entries(zones).flatMap(([z,c])=>Array.from({length:c},()=>({zone:z})));
+  const gte=(path.match(/paid_date=gte\.([\d-]+)/)||[])[1], lte=(path.match(/paid_date=lte\.([\d-]+)/)||[])[1];
+  if(path.includes('limit=1')) return [{paid_date:rec.map(r=>r.paid_date).sort().pop()}];
+  return rec.filter(r=>(!gte||r.paid_date>=gte)&&(!lte||r.paid_date<=lte));
+}
+
+/* ===== คำนวณ ===== */
+const lotsOf = r => { if(typeof r.lots==='number') return r.lots; const a=(r.actual_lot||'').split(',').map(s=>s.trim()).filter(Boolean); return a.length||1; };
+const isPay = r => r.kind==='payment' && r.status!=='void';
+const lotLabel = r => r.actual_lot || r.lot_code || ((r.zone||'')+(r.stall_id?'-'+r.stall_id:''));
+function zoneOf(r){ const z=(r.zone||'').toUpperCase(); return 'ABCDEF'.includes(z)&&z?z:'ทั่วไป'; }
+
+let state={mode:'day',day:null,month:null,rows:[],trend:[],zoneTotals:{},total:TOTAL_LOTS_FALLBACK};
+
+function tipBind(root){
+  const t=$('tip');
+  root.querySelectorAll('[data-tip]').forEach(el=>{
+    el.addEventListener('mousemove',e=>{t.textContent=el.dataset.tip;t.style.display='block';t.style.left=(e.clientX+12)+'px';t.style.top=(e.clientY+12)+'px';});
+    el.addEventListener('mouseleave',()=>t.style.display='none');
+    el.addEventListener('click',e=>{t.textContent=el.dataset.tip;t.style.display='block';t.style.left=Math.min(e.clientX,innerWidth-200)+'px';t.style.top=(e.clientY+14)+'px';setTimeout(()=>t.style.display='none',2200);});
+  });
+}
+
+function render(){
+  const rows=state.rows, pays=rows.filter(isPay);
+  const amount=pays.reduce((s,r)=>s+(+r.amount||0),0);
+  const lots=pays.reduce((s,r)=>s+lotsOf(r),0);
+  const cash=pays.reduce((s,r)=>s+(+r.cash_amount||0),0), tr=pays.reduce((s,r)=>s+(+r.transfer_amount||0),0);
+  const clean=pays.reduce((s,r)=>s+(+r.cleaning_fee||0),0), elec=pays.reduce((s,r)=>s+(+r.electricity_fee||0),0);
+  const status=rows.filter(r=>r.kind==='status' && r.status!=='void');
+  const vacant=status.filter(r=>(r.method||'').includes('ว่าง')).length, leave=status.filter(r=>(r.method||'').includes('ลา')).length;
+  const days=new Set(pays.map(r=>r.paid_date)).size;
+  const rate=state.total? lots/(state.total*Math.max(days,1)) : 0;
+  $('kpis').innerHTML = `
+   <div class="card kpi hero"><small>ยอดเงินที่เก็บได้</small><b>${fmt(amount)} บาท</b><span>${state.mode==='day'?thDate(state.day):'เดือน '+new Date(state.month+'-01').toLocaleDateString('th-TH',{month:'long',year:'numeric'})} · ${fmt(pays.length)} ใบเสร็จ</span></div>
+   <div class="card kpi"><small>จำนวนล็อกที่เก็บได้</small><b>${fmt(lots)}</b><span>จาก ${fmt(state.total)} ล็อก${state.mode==='day'?` (${(rate*100).toFixed(1)}%)`:' ต่อวันตลาด'}</span></div>
+   <div class="card kpi"><small>ค่ารักษาความสะอาด</small><b>${fmt(clean)}</b><span>บาท</span></div>
+   <div class="card kpi"><small>ค่าบำรุงไฟฟ้า</small><b>${fmt(elec)}</b><span>บาท</span></div>
+   <div class="card kpi"><small>เงินสด / โอน</small><b style="font-size:22px">${fmt(cash)} / ${fmt(tr)}</b><span>บาท</span></div>
+   <div class="card kpi"><small>เฉลี่ยต่อล็อก</small><b>${lots?fmt(amount/lots):0}</b><span>บาท / ล็อก</span></div>
+   <div class="card kpi"><small>ล็อกว่าง / แจ้งลา</small><b>${fmt(vacant)} / ${fmt(leave)}</b><span>ล็อก</span></div>`;
+
+  // โซน
+  const zs=['A','B','C','D','E','F'].filter(z=>state.zoneTotals[z]||pays.some(r=>zoneOf(r)===z));
+  const zl={}; pays.forEach(r=>{zl[zoneOf(r)]=(zl[zoneOf(r)]||0)+lotsOf(r);});
+  const zdays=Math.max(days,1);
+  $('zones').innerHTML = zs.map(z=>{const tot=(state.zoneTotals[z]||0)*zdays, v=zl[z]||0, p=tot?Math.min(v/tot,1):0;
+    return `<div class="row"><span class="name">โซน ${z}</span><div class="track" data-tip="โซน ${z}: เก็บได้ ${fmt(v)} จาก ${fmt(tot)} ล็อก (${(p*100).toFixed(1)}%)"><div class="fill" style="width:${p*100}%"></div></div><span class="val">${fmt(v)} / ${fmt(tot)} <span class="muted">(${Math.round(p*100)}%)</span></span></div>`;}).join('') || '<p class="muted">ไม่มีข้อมูล</p>';
+
+  // ช่วงเวลา
+  const hh={}; pays.forEach(r=>{const h=parseInt((r.paid_time||'0').split(':')[0]);hh[h]=(hh[h]||0)+(+r.amount||0);});
+  const hk=Object.keys(hh).map(Number).sort((a,b)=>a-b); let hs=hk.length?hk[0]:16, he=hk.length?hk[hk.length-1]:21; const hrs=[]; for(let h=hs;h<=he;h++)hrs.push(h);
+  const hmax=Math.max(1,...hrs.map(h=>hh[h]||0));
+  $('hours').innerHTML = hrs.length&&hk.length?`<div class="cols">${hrs.map(h=>`<div class="col"><i style="height:${(hh[h]||0)/hmax*100}%" data-tip="${h}:00–${h}:59 น. ${fmt(hh[h]||0)} บาท"></i></div>`).join('')}</div><div class="xl">${hrs.map(h=>`<span>${h}น.</span>`).join('')}</div>`:'<p class="muted">ไม่มีข้อมูล</p>';
+
+  // แนวโน้ม
+  const byDay={}; state.trend.filter(isPay).forEach(r=>{byDay[r.paid_date]=(byDay[r.paid_date]||0)+(+r.amount||0);});
+  const dk=Object.keys(byDay).sort().slice(-12), tmax=Math.max(1,...dk.map(d=>byDay[d]));
+  const selDay = state.mode==='day'?state.day:null;
+  $('trend').innerHTML = dk.length?`<div class="cols">${dk.map(d=>`<div class="col ${d===selDay?'sel':''}"><i style="height:${byDay[d]/tmax*100}%" data-tip="${thDate(d)}: ${fmt(byDay[d])} บาท"></i></div>`).join('')}</div><div class="xl">${dk.map(d=>`<span>${thDate(d).split(' ').slice(0,2).join(' ')}</span>`).join('')}</div>`:'<p class="muted">ไม่มีข้อมูล</p>';
+
+  // ผู้เก็บ
+  const cc={}; pays.forEach(r=>{const c=r.collector||'ไม่ระบุ';cc[c]=cc[c]||{a:0,n:0};cc[c].a+=+r.amount||0;cc[c].n++;});
+  const ck=Object.entries(cc).sort((a,b)=>b[1].a-a[1].a), cmax=Math.max(1,...ck.map(x=>x[1].a));
+  $('coll').innerHTML = ck.map(([c,v])=>`<div class="row" style="grid-template-columns:150px 1fr 110px"><span class="name" style="font-weight:400">${esc(c)}</span><div class="track" data-tip="${esc(c)}: ${fmt(v.a)} บาท · ${v.n} ใบ"><div class="fill" style="width:${v.a/cmax*100}%"></div></div><span class="val">${fmt(v.a)}</span></div>`).join('')||'<p class="muted">ไม่มีข้อมูล</p>';
+  const tot=cash+tr||1;
+  $('pay').innerHTML = `<div class="split"><i style="width:${cash/tot*100}%;background:var(--s1)" data-tip="เงินสด ${fmt(cash)} บาท"></i><i style="width:${tr/tot*100}%;background:var(--s2)" data-tip="โอน ${fmt(tr)} บาท"></i></div>
+   <div class="lg"><span><span class="dot" style="background:var(--s1)"></span>เงินสด <b>${fmt(cash)}</b> (${Math.round(cash/tot*100)}%)</span><span><span class="dot" style="background:var(--s2)"></span>โอน <b>${fmt(tr)}</b> (${Math.round(tr/tot*100)}%)</span></div>`;
+
+  drawTable(); tipBind(document);
+}
+
+function drawTable(){
+  const q=($('q').value||'').trim().toLowerCase();
+  const rows=state.rows.filter(r=>r.kind==='payment').sort((a,b)=>(a.paid_date+a.paid_time<b.paid_date+b.paid_time)?1:-1)
+    .filter(r=>!q||[r.receipt_no,lotLabel(r),r.store_name,r.collector].join(' ').toLowerCase().includes(q)).slice(0,500);
+  $('tb').innerHTML = rows.map(r=>`<tr class="${r.status==='void'?'void':''}"><td>${state.mode==='month'?thDate(r.paid_date)+' ':''}${esc(r.paid_time)}</td><td>${esc(r.receipt_no)}</td><td>${esc(lotLabel(r))}</td><td>${esc(r.store_name)}</td><td class="n">${fmt(r.amount)}</td><td>${r.method==='TRANSFER'?'โอน':'เงินสด'}</td><td>${esc(r.collector)}</td></tr>`).join('')||'<tr><td colspan=7 class="muted">ไม่มีรายการ</td></tr>';
+}
+
+async function load(){
+  $('msg').textContent='กำลังโหลด…';
+  try{
+    let from,to;
+    if(state.mode==='day'){from=to=state.day;}
+    else{const [y,m]=state.month.split('-').map(Number);from=state.month+'-01';to=ymd(new Date(y,m,0));}
+    if(PUBLIC_MODE){
+      state.rows = await rpc('pub_receipts',{p_from:from,p_to:to});
+      state.trend = (await rpc('pub_trend',{p_days:90})).map(r=>({...r,kind:'payment',status:'active'}));
+    } else {
+    const cols='receipt_no,kind,status,paid_date,paid_time,zone,stall_id,lot_code,actual_lot,store_name,amount,method,cash_amount,transfer_amount,cleaning_fee,electricity_fee,collector';
+    state.rows = await api(`receipts?select=${cols}&paid_date=gte.${from}&paid_date=lte.${to}&order=paid_date.asc,paid_time.asc`);
+    const tf=new Date(); tf.setDate(tf.getDate()-90);
+    state.trend = await api(`receipts?select=paid_date,kind,status,amount&paid_date=gte.${ymd(tf)}&order=paid_date.asc`);
+    }
+    $('msg').textContent=''; $('stamp').textContent='อัปเดต '+new Date().toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'})+' น.';
+    render();
+  }catch(e){ if(e.message==='AUTH'){ logout(); } else $('msg').innerHTML='<span class="err">'+esc(e.message)+'</span>'; }
+}
+
+async function init(){
+  const z={}; let tot=0;
+  if(PUBLIC_MODE){ (await rpc('pub_zone_totals')).forEach(s=>{z[(s.zone||'').toUpperCase()]=+s.lots;tot+=+s.lots;}); }
+  else { (await api('shops?select=zone')).forEach(s=>{const k=(s.zone||'').toUpperCase();z[k]=(z[k]||0)+1;tot++;}); }
+  state.zoneTotals=z; state.total=tot||TOTAL_LOTS_FALLBACK;
+  const lastDate = PUBLIC_MODE ? await rpc('pub_latest_date')
+    : (await api('receipts?select=paid_date&kind=eq.payment&order=paid_date.desc&limit=1'))[0]?.paid_date;
+  state.day = lastDate || ymd(new Date()); state.month = state.day.slice(0,7);
+  $('dPick').value=state.day; $('mPick').value=state.month;
+  await load();
+}
+function setMode(m){ state.mode=m; $('mDay').classList.toggle('on',m==='day'); $('mMonth').classList.toggle('on',m==='month');
+  $('dPick').classList.toggle('hide',m!=='day'); $('mPick').classList.toggle('hide',m!=='month'); load(); }
+function show(app){ $('login').classList.toggle('hide',app); $('app').classList.toggle('hide',!app); }
+function logout(){ sess=null; try{sessionStorage.removeItem('sess');}catch(e){} show(false); }
+
+$('go').onclick=async()=>{ $('lerr').textContent=''; try{ await login($('u').value,$('p').value); show(true); await init(); }catch(e){ $('lerr').textContent=e.message; } };
+$('p').addEventListener('keydown',e=>{if(e.key==='Enter')$('go').click();});
+if(PUBLIC_MODE){ ['out','csv'].forEach(i=>$(i).classList.add('hide')); document.querySelector('section.card').classList.add('hide'); }
+$('out').onclick=logout; $('rf').onclick=load;
+$('mDay').onclick=()=>setMode('day'); $('mMonth').onclick=()=>setMode('month');
+$('dPick').onchange=e=>{state.day=e.target.value;load();}; $('mPick').onchange=e=>{state.month=e.target.value;load();};
+$('q').oninput=drawTable;
+$('csv').onclick=()=>{
+  const head=['เลขที่','สถานะ','วันที่','เวลา','โซน','ล็อก','ผู้ชำระ','ยอด','ชำระ','เงินสด','โอน','ค่าสะอาด','ค่าไฟ','ผู้เก็บ'];
+  const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+  const lines=[head.map(q).join(',')].concat(state.rows.filter(r=>r.kind==='payment').map(r=>[r.receipt_no,r.status,r.paid_date,r.paid_time,r.zone,lotLabel(r),r.store_name,r.amount,r.method,r.cash_amount,r.transfer_amount,r.cleaning_fee,r.electricity_fee,r.collector].map(q).join(',')));
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['﻿'+lines.join('\n')],{type:'text/csv;charset=utf-8'}));
+  a.download='ใบเสร็จ_'+(state.mode==='day'?state.day:state.month)+'.csv'; a.click();
+};
+setInterval(()=>{ if(!$('app').classList.contains('hide') && !DEMO && (PUBLIC_MODE||sess)) load(); }, 120000);
+
+(async()=>{ if(PUBLIC_MODE){ show(true); try{ await init(); }catch(e){ $('msg').innerHTML='<span class="err">'+esc(e.message)+'</span>'; } return; }
+  if(DEMO){ sess={token:'demo',exp:Infinity}; show(true); await init(); return; }
+  if(sess){ show(true); try{ await init(); }catch(e){ logout(); } } else show(false); })();
+</script>
+</body>
+</html>
