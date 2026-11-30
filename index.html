@@ -103,6 +103,7 @@ tr.void td{text-decoration:line-through;color:var(--text2)}
 </header>
 <div class="lotbar" style="margin-bottom:12px"><b>เลือกโซน:</b><span id="zsel" class="ctl"></span><span class="muted" id="zhint"></span></div>
 <div id="msg" class="muted"></div>
+<div id="verify" style="font-size:14px;margin:0 0 10px"></div>
 <section class="grid kpis" id="kpis"></section>
 <section class="grid two">
   <div class="card"><h2>ความคืบหน้าแยกตามโซน (ล็อกที่เก็บได้ / ล็อกทั้งหมด)</h2><div id="zones"></div></div>
@@ -186,30 +187,24 @@ async function api(path){
 
 async function rpc(name,args){
   if(DEMO) return demoRpc(name,args);
-  const page=1000;
-  const call=async(from,withCount)=>{
-    const ctl=new AbortController(); const t=setTimeout(()=>ctl.abort(),30000);
-    try{
-      const h={apikey:SUPABASE_KEY,'Content-Type':'application/json','Range-Unit':'items',Range:from+'-'+(from+page-1)};
-      if(withCount) h.Prefer='count=exact';
-      const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/'+name,{method:'POST',headers:h,body:JSON.stringify(args||{}),signal:ctl.signal});
-      if(!r.ok) throw new Error('โหลดข้อมูลไม่สำเร็จ ('+r.status+') — ตรวจว่ารัน SQL ครบทุกไฟล์แล้ว');
-      return {j:await r.json(),cr:r.headers.get('Content-Range')};
-    }catch(e){ if(e.name==='AbortError') throw new Error('เซิร์ฟเวอร์ตอบช้าเกินไป กดปุ่ม "รีเฟรช" เพื่อลองใหม่'); throw e; }
-    finally{ clearTimeout(t); }
-  };
-  const first=await call(0,true);
-  if(!Array.isArray(first.j)) return first.j;
-  const out=first.j.slice();
-  if(first.j.length<page) return out;
-  const total=parseInt((first.cr||'').split('/')[1],10);
-  if(total>0){ // รู้จำนวนทั้งหมด -> ดึงหน้าที่เหลือพร้อมกัน
-    const froms=[]; for(let f=page;f<total;f+=page) froms.push(f);
-    (await Promise.all(froms.map(f=>call(f,false)))).forEach(x=>out.push(...x.j));
-  } else {
-    for(let f=page;;f+=page){ const x=await call(f,false); out.push(...x.j); if(x.j.length<page) break; }
-  }
-  return out;
+  const ctl=new AbortController(); const t=setTimeout(()=>ctl.abort(),30000);
+  try{
+    const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/'+name,{method:'POST',signal:ctl.signal,
+      headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify(args||{})});
+    if(!r.ok) throw new Error('โหลดข้อมูลไม่สำเร็จ ('+r.status+') — ตรวจว่ารัน SQL ครบทุกไฟล์แล้ว (รวม 08_fix_paging_check.sql)');
+    return await r.json();
+  }catch(e){ if(e.name==='AbortError') throw new Error('เซิร์ฟเวอร์ตอบช้าเกินไป กดปุ่ม "รีเฟรช" เพื่อลองใหม่'); throw e; }
+  finally{ clearTimeout(t); }
+}
+/* ดึงใบเสร็จช่วงวันที่: นับจำนวนแถวก่อน แล้วดึงทีละ 1,000 แถวพร้อมกัน (เรียงแบบคงที่ ไม่ซ้ำ ไม่ตกหล่น) */
+async function fetchReceiptsPublic(from,to){
+  const PAGE=1000;
+  const [chk,first]=await Promise.all([rpc('pub_check',{p_from:from,p_to:to}), rpc('pub_receipts',{p_from:from,p_to:to,p_offset:0,p_limit:PAGE})]);
+  const c=(Array.isArray(chk)?chk[0]:chk)||{n_rows:first.length,n_pay:0,total:0};
+  const out=first.slice(); const n=+c.n_rows;
+  const offs=[]; for(let o=PAGE;o<n;o+=PAGE) offs.push(o);
+  (await Promise.all(offs.map(o=>rpc('pub_receipts',{p_from:from,p_to:to,p_offset:o,p_limit:PAGE})))).forEach(x=>out.push(...x));
+  return {rows:out,check:{n_rows:n,n_pay:+c.n_pay,total:+c.total}};
 }
 function demoRpc(name,args){
   const {rec,zones}=demoData();
@@ -217,7 +212,9 @@ function demoRpc(name,args){
   if(name==='pub_lots') return Object.entries(zones).flatMap(([z,c])=>Array.from({length:c},(_,i)=>({lot_code:z+'-'+String(i+1).padStart(3,'0'),zone:z,vacant:i%53===9})));
   if(name==='pub_latest_date') return rec.map(r=>r.paid_date).sort().pop();
   if(name==='pub_trend'){const m={}; rec.filter(r=>r.kind==='payment'&&r.status!=='void').forEach(r=>m[r.paid_date]=(m[r.paid_date]||0)+r.amount); return Object.entries(m).map(([paid_date,amount])=>({paid_date,amount}));}
-  return rec.filter(r=>r.paid_date>=args.p_from&&r.paid_date<=args.p_to).map(r=>({...r,lots:r.kind==='payment'?lotsOf(r):0,lot_codes:(r.actual_lot||r.lot_code||'').replace(/\s/g,''),store_name:undefined,receipt_no:undefined}));
+  const inr=rec.filter(r=>r.paid_date>=args.p_from&&r.paid_date<=args.p_to).sort((a,b)=>(a.paid_date+a.paid_time).localeCompare(b.paid_date+b.paid_time));
+  if(name==='pub_check'){const p=inr.filter(r=>r.kind==='payment'&&r.status!=='void');return [{n_rows:inr.length,n_pay:p.length,total:p.reduce((a,r)=>a+r.amount,0)}];}
+  return inr.slice(args.p_offset||0,(args.p_offset||0)+(args.p_limit||1000)).map(r=>({...r,lots:r.kind==='payment'?lotsOf(r):0,lot_codes:(r.actual_lot||r.lot_code||'').replace(/\s/g,''),store_name:undefined,receipt_no:undefined}));
 }
 
 /* ===== ข้อมูลตัวอย่าง (?demo=1) ===== */
@@ -273,6 +270,10 @@ function tipBind(root){
 
 function render(){
   const allRows=state.rows, allPays=allRows.filter(isPay);
+  if(state.check){ const n=allPays.length, sum=allPays.reduce((a,r)=>a+(+r.amount||0),0), c=state.check;
+    const ok = n===c.n_pay && Math.abs(sum-c.total)<0.5 && allRows.length===c.n_rows;
+    $('verify').innerHTML = ok ? `<span style="color:var(--s1,#2a9d5c)">✓ ตรวจแล้ว: หน้านี้ ${fmt(n)} ใบ ${fmt(sum)} บาท ตรงกับฐานข้อมูลทุกใบ</span>`
+      : `<span class="err">⚠ ยอดไม่ตรงกับฐานข้อมูล (หน้านี้ ${fmt(n)} ใบ ${fmt(sum)} บาท / ฐานข้อมูล ${fmt(c.n_pay)} ใบ ${fmt(c.total)} บาท) — กดรีเฟรช ถ้ายังไม่ตรงอย่าเพิ่งใช้ตัวเลขนี้</span>`; }
   const rows= zoneSel==='ทั้งหมด'?allRows:allRows.filter(r=>zoneOf(r)===zoneSel), pays=rows.filter(isPay);
   const TOT = zoneSel==='ทั้งหมด'?state.total:(state.zoneTotals[zoneSel]||0);
   const zlist=['ทั้งหมด',...['A','B','C','D','E','F'].filter(z=>state.zoneTotals[z]||allPays.some(r=>zoneOf(r)===z))];
@@ -382,14 +383,15 @@ async function load(force){
     else{const [y,m]=state.month.split('-').map(Number);from=state.month+'-01';to=ymd(new Date(y,m,0));}
     if(PUBLIC_MODE){
       const needTrend = force===true || !state.trend || Date.now()-trendAt>300000;
-      const [rows,tr] = await Promise.all([rpc('pub_receipts',{p_from:from,p_to:to}), needTrend?rpc('pub_trend',{p_days:90}):null]);
+      const [rc,tr] = await Promise.all([fetchReceiptsPublic(from,to), needTrend?rpc('pub_trend',{p_days:90}):null]);
+      const rows=rc.rows; state.check=rc.check;
       if(seq!==loadSeq) return; // มีการเลือกวัน/เดือนใหม่แล้ว ทิ้งผลเก่า
       state.rows=rows;
       if(tr){ state.trend=tr.map(r=>({...r,kind:'payment',status:'active'})); trendAt=Date.now(); }
     } else {
     const cols='receipt_no,kind,status,paid_date,paid_time,zone,stall_id,lot_code,actual_lot,store_name,amount,method,cash_amount,transfer_amount,cleaning_fee,electricity_fee,collector';
     const [rows2,tr2] = await Promise.all([api(`receipts?select=${cols}&paid_date=gte.${from}&paid_date=lte.${to}&order=paid_date.asc,paid_time.asc`), (()=>{const tf=new Date(); tf.setDate(tf.getDate()-90); return api(`receipts?select=paid_date,kind,status,amount&paid_date=gte.${ymd(tf)}&order=paid_date.asc`);})()]);
-    if(seq!==loadSeq) return; state.rows=rows2; state.trend=tr2;
+    if(seq!==loadSeq) return; state.rows=rows2; state.trend=tr2; state.check=null; $('verify').innerHTML='';
     }
     $('msg').textContent=''; $('stamp').textContent='อัปเดต '+new Date().toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'})+' น.';
     render();
