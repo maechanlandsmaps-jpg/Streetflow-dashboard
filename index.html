@@ -64,6 +64,19 @@ tr.void td{text-decoration:line-through;color:var(--text2)}
 #login{max-width:360px;margin:12vh auto}
 #login input{width:100%;margin:6px 0}
 #tip{position:fixed;pointer-events:none;background:var(--text);color:var(--bg);padding:5px 9px;border-radius:6px;font-size:13px;display:none;z-index:9}
+.lotbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.lotbar input[type=search]{min-width:170px}
+.lotbar label{display:inline-flex;gap:6px;align-items:center;font-size:14px;color:var(--text2)}
+.chip{padding:5px 12px;border-radius:999px;font-size:14px}.chip.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.lsum{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;margin-bottom:8px}.lsum b{font-variant-numeric:tabular-nums}
+.lz{margin:10px 0 4px;font-weight:600;font-size:14px}.lz span{font-weight:400;color:var(--text2)}
+.lots{display:grid;grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:4px}
+.lot{height:30px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:12px;font-variant-numeric:tabular-nums;
+  background:var(--grid);color:var(--text2);border:1px solid transparent}
+.lot.paid{background:var(--seq);color:#fff;font-weight:600}
+.lot.vac{background:transparent;border:1px dashed var(--text2)}
+.lot.lv{background:var(--s2);color:#fff;font-weight:600}
+.lot.hit{outline:2px solid var(--text)}
 .hide{display:none!important}
 @media(max-width:560px){.kpi.hero{grid-column:span 2}.kpi b{font-size:22px}.row{grid-template-columns:56px 1fr 128px}}
 </style>
@@ -94,11 +107,22 @@ tr.void td{text-decoration:line-through;color:var(--text2)}
   <div class="card"><h2>ความคืบหน้าแยกตามโซน (ล็อกที่เก็บได้ / ล็อกทั้งหมด)</h2><div id="zones"></div></div>
   <div class="card"><h2>ยอดเงินแยกตามช่วงเวลา (บาท)</h2><div id="hours"></div></div>
 </section>
+<section class="card" id="zoneRep" style="margin-bottom:12px">
+  <h2>สรุปรายโซน (A B C D …) <span class="muted" style="font-weight:400;font-size:13px">ยอดเงิน และจำนวนล็อกที่เก็บได้ของแต่ละโซน</span></h2>
+  <div class="tw" style="max-height:none"><table><thead><tr><th>โซน</th><th class="n">ล็อกที่เก็บได้</th><th class="n">ล็อกทั้งหมด</th><th class="n">ยังไม่ได้เก็บ</th><th class="n">ยอดรวม (บาท)</th><th class="n">ค่าสะอาด</th><th class="n">ค่าไฟ</th><th class="n">เงินสด</th><th class="n">โอน</th><th class="n">เฉลี่ย/ล็อก</th></tr></thead><tbody id="zrb"></tbody></table></div>
+</section>
+<section class="card" id="lotCard" style="margin-bottom:12px">
+  <h2>แผนผังรายล็อก <span class="muted" id="lotHint" style="font-weight:400;font-size:13px"></span></h2>
+  <div class="lotbar"><span id="lzc" class="ctl"></span>
+    <input type="search" id="lq" placeholder="ค้นหาเลขล็อก เช่น A-137">
+    <label><input type="checkbox" id="lonly"> เฉพาะที่ยังไม่ได้เก็บ</label></div>
+  <div class="lsum" id="lsum"></div><div id="lotgrid"></div>
+</section>
 <section class="grid two">
   <div class="card"><h2>แนวโน้มยอดเก็บรายวันตลาด (บาท)</h2><div id="trend"></div></div>
   <div class="card"><h2>ผู้เก็บเงิน และ วิธีชำระ</h2><div id="coll"></div><div id="pay" style="margin-top:14px"></div></div>
 </section>
-<section class="card">
+<section class="card" id="rcpCard">
   <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px">
     <h2 style="margin:0">รายการใบเสร็จ</h2><input id="q" placeholder="ค้นหา เลขที่ / ล็อก / ชื่อ / ผู้เก็บ">
   </div>
@@ -174,9 +198,10 @@ async function rpc(name,args){
 function demoRpc(name,args){
   const {rec,zones}=demoData();
   if(name==='pub_zone_totals') return Object.entries(zones).map(([zone,lots])=>({zone,lots}));
+  if(name==='pub_lots') return Object.entries(zones).flatMap(([z,c])=>Array.from({length:c},(_,i)=>({lot_code:z+'-'+String(i+1).padStart(3,'0'),zone:z,vacant:i%53===9})));
   if(name==='pub_latest_date') return rec.map(r=>r.paid_date).sort().pop();
   if(name==='pub_trend'){const m={}; rec.filter(r=>r.kind==='payment'&&r.status!=='void').forEach(r=>m[r.paid_date]=(m[r.paid_date]||0)+r.amount); return Object.entries(m).map(([paid_date,amount])=>({paid_date,amount}));}
-  return rec.filter(r=>r.paid_date>=args.p_from&&r.paid_date<=args.p_to).map(r=>({...r,lots:r.kind==='payment'?lotsOf(r):0,store_name:undefined,receipt_no:undefined}));
+  return rec.filter(r=>r.paid_date>=args.p_from&&r.paid_date<=args.p_to).map(r=>({...r,lots:r.kind==='payment'?lotsOf(r):0,lot_codes:(r.actual_lot||r.lot_code||'').replace(/\s/g,''),store_name:undefined,receipt_no:undefined}));
 }
 
 /* ===== ข้อมูลตัวอย่าง (?demo=1) ===== */
@@ -200,7 +225,7 @@ function demoData(){
 }
 function demoApi(path){
   const {rec,zones}=demoData();
-  if(path.startsWith('shops')) return Object.entries(zones).flatMap(([z,c])=>Array.from({length:c},()=>({zone:z})));
+  if(path.startsWith('shops')) return Object.entries(zones).flatMap(([z,c])=>Array.from({length:c},(_,i)=>({zone:z,lot_code:z+'-'+String(i+1).padStart(3,'0'),product:i%53===9?'ว่าง':'x'})));
   const gte=(path.match(/paid_date=gte\.([\d-]+)/)||[])[1], lte=(path.match(/paid_date=lte\.([\d-]+)/)||[])[1];
   if(path.includes('limit=1')) return [{paid_date:rec.map(r=>r.paid_date).sort().pop()}];
   return rec.filter(r=>(!gte||r.paid_date>=gte)&&(!lte||r.paid_date<=lte));
@@ -212,11 +237,18 @@ const isPay = r => r.kind==='payment' && r.status!=='void';
 const lotLabel = r => r.actual_lot || r.lot_code || ((r.zone||'')+(r.stall_id?'-'+r.stall_id:''));
 function zoneOf(r){ const z=(r.zone||'').toUpperCase(); return 'ABCDEF'.includes(z)&&z?z:'ทั่วไป'; }
 
-let state={mode:'day',day:null,month:null,rows:[],trend:[],zoneTotals:{},total:TOTAL_LOTS_FALLBACK};
+const norm = c => String(c||'').replace(/\s+/g,'').toUpperCase();
+function codesOf(r){
+  const raw = r.lot_codes || r.actual_lot || r.lot_code || ((r.zone||'')+'-'+String(r.stall_id||'').padStart(3,'0'));
+  return String(raw).split(',').map(norm).filter(Boolean);
+}
+let lotZone='ทั้งหมด';
+let state={lotList:[],mode:'day',day:null,month:null,rows:[],trend:[],zoneTotals:{},total:TOTAL_LOTS_FALLBACK};
 
 function tipBind(root){
   const t=$('tip');
   root.querySelectorAll('[data-tip]').forEach(el=>{
+    if(el._b) return; el._b=1;
     el.addEventListener('mousemove',e=>{t.textContent=el.dataset.tip;t.style.display='block';t.style.left=(e.clientX+12)+'px';t.style.top=(e.clientY+12)+'px';});
     el.addEventListener('mouseleave',()=>t.style.display='none');
     el.addEventListener('click',e=>{t.textContent=el.dataset.tip;t.style.display='block';t.style.left=Math.min(e.clientX,innerWidth-200)+'px';t.style.top=(e.clientY+14)+'px';setTimeout(()=>t.style.display='none',2200);});
@@ -269,7 +301,47 @@ function render(){
   $('pay').innerHTML = `<div class="split"><i style="width:${cash/tot*100}%;background:var(--s1)" data-tip="เงินสด ${fmt(cash)} บาท"></i><i style="width:${tr/tot*100}%;background:var(--s2)" data-tip="โอน ${fmt(tr)} บาท"></i></div>
    <div class="lg"><span><span class="dot" style="background:var(--s1)"></span>เงินสด <b>${fmt(cash)}</b> (${Math.round(cash/tot*100)}%)</span><span><span class="dot" style="background:var(--s2)"></span>โอน <b>${fmt(tr)}</b> (${Math.round(tr/tot*100)}%)</span></div>`;
 
-  drawTable(); tipBind(document);
+  const zr={}; const days2=Math.max(days,1);
+  pays.forEach(r=>{const z=zoneOf(r); const o=zr[z]||(zr[z]={l:0,a:0,c:0,e:0,ca:0,t:0}); o.l+=lotsOf(r);o.a+=+r.amount||0;o.c+=+r.cleaning_fee||0;o.e+=+r.electricity_fee||0;o.ca+=+r.cash_amount||0;o.t+=+r.transfer_amount||0;});
+  const zk=[...new Set([...['A','B','C','D','E','F'].filter(z=>state.zoneTotals[z]||zr[z]),...Object.keys(zr)])];
+  const T={l:0,a:0,c:0,e:0,ca:0,t:0,n:0};
+  const line=(name,o,n,b)=>`<tr${b?' style="font-weight:700"':''}><td>${name}</td><td class="n">${fmt(o.l)}</td><td class="n">${fmt(n)}</td><td class="n">${fmt(Math.max(n-o.l,0))}</td><td class="n">${fmt(o.a)}</td><td class="n">${fmt(o.c)}</td><td class="n">${fmt(o.e)}</td><td class="n">${fmt(o.ca)}</td><td class="n">${fmt(o.t)}</td><td class="n">${o.l?fmt(o.a/o.l):0}</td></tr>`;
+  $('zrb').innerHTML=zk.map(z=>{const o=zr[z]||{l:0,a:0,c:0,e:0,ca:0,t:0}, n=(state.zoneTotals[z]||0)*days2; Object.keys(o).forEach(k=>T[k]+=o[k]); T.n+=n; return line('โซน '+z,o,n,false);}).join('')+line('รวมทั้งหมด',T,T.n,true);
+  drawLots(pays,status); drawTable(); tipBind(document);
+}
+
+function drawLots(pays,status){
+  const list=state.lotList; const month=state.mode==='month';
+  const info={}; // code -> {n,amt,last,method}
+  pays.forEach(r=>{const cs=codesOf(r); cs.forEach(c=>{const o=info[c]||(info[c]={n:0,amt:0,t:'',m:''});
+    o.n++; o.amt+=(+r.amount||0)/cs.length; o.t=(r.paid_date===state.day||month?r.paid_date+' ':'')+r.paid_time; o.m=r.method==='TRANSFER'?'โอน':'เงินสด';});});
+  const lv={}, vc={}; status.forEach(r=>codesOf(r).forEach(c=>{ if((r.method||'').includes('ลา')) lv[c]=1; else if((r.method||'').includes('ว่าง')) vc[c]=1; }));
+  const q=norm($('lq').value), only=$('lonly').checked;
+  const zs=['ทั้งหมด',...['A','B','C','D','E','F'].filter(z=>list.some(l=>l.zone===z))];
+  $('lzc').innerHTML=zs.map(z=>`<button class="chip ${z===lotZone?'on':''}" data-z="${z}">${z==='ทั้งหมด'?z:'โซน '+z}</button>`).join('');
+  $('lzc').querySelectorAll('button').forEach(b=>b.onclick=()=>{lotZone=b.dataset.z;drawLots(pays,status);tipBind($('lotCard'));});
+  let nPaid=0,nVac=0,nLv=0,nNone=0; const known=new Set(list.map(l=>norm(l.lot_code)));
+  const cells=list.map(l=>{const c=norm(l.lot_code), o=info[c];
+    const st = o?'paid': lv[c]?'lv': (vc[c]||l.vacant)?'vac':'none';
+    if(lotZone==='ทั้งหมด'||l.zone===lotZone){ if(st==='paid')nPaid++; else if(st==='lv')nLv++; else if(st==='vac')nVac++; else nNone++; }
+    return {l,c,o,st}; });
+  const extra=Object.keys(info).filter(c=>!known.has(c)).length;
+  $('lsum').innerHTML=`<span><span class="dot" style="background:var(--seq)"></span>${month?'เก็บได้อย่างน้อย 1 ครั้ง':'เก็บแล้ว'} <b>${fmt(nPaid)}</b></span><span><span class="dot" style="background:var(--grid);border:1px solid var(--text2)"></span>ยังไม่ได้เก็บ <b>${fmt(nNone)}</b></span><span><span class="dot" style="border:1px dashed var(--text2)"></span>ว่าง <b>${fmt(nVac)}</b></span><span><span class="dot" style="background:var(--s2)"></span>แจ้งลา <b>${fmt(nLv)}</b></span>`+(extra?`<span class="muted">(มี ${extra} ล็อกจากบิลเก่าที่จับคู่ไม่ได้)</span>`:'');
+  $('lotHint').textContent = month?'· ตัวเลข = จำนวนครั้งที่เก็บได้ในเดือนนี้':'· ✓ = เก็บแล้ว · ล = แจ้งลา · เส้นประ = ว่าง';
+  const out=[];
+  zs.slice(1).forEach(z=>{ if(lotZone!=='ทั้งหมด'&&lotZone!==z) return;
+    const items=cells.filter(x=>x.l.zone===z && (!only||x.st==='none') && (!q||x.c.includes(q)));
+    if(!items.length) return;
+    const zp=items.filter(x=>x.st==='paid').length;
+    out.push(`<div class="lz">โซน ${z} <span>· เก็บแล้ว ${zp} / ${cells.filter(x=>x.l.zone===z).length}</span></div><div class="lots">`+items.map(({l,c,o,st})=>{
+      const num=l.lot_code.replace(/^[A-Za-z]+-/,'').replace(/^0+(?=\d)/,'');
+      const tip = o ? (month?`${l.lot_code}: เก็บ ${o.n} ครั้ง รวม ${fmt(o.amt)} บาท`:`${l.lot_code}: เก็บแล้ว ${fmt(o.amt)} บาท · ${o.m} · ${o.t} น.`)
+        : st==='lv'?`${l.lot_code}: แจ้งลา`: st==='vac'?`${l.lot_code}: ว่าง`:`${l.lot_code}: ยังไม่ได้เก็บ`;
+      const label = st==='paid'?(month?o.n:'✓'):st==='lv'?'ล':num;
+      return `<div class="lot ${st} ${q&&c.includes(q)?'hit':''}" data-tip="${esc(tip)}">${label}</div>`; }).join('')+'</div>');
+  });
+  $('lotgrid').innerHTML=out.join('')||'<p class="muted">ไม่พบล็อกที่ตรงเงื่อนไข</p>';
+  tipBind($('lotCard'));
 }
 
 function drawTable(){
@@ -303,6 +375,8 @@ async function init(){
   const z={}; let tot=0;
   if(PUBLIC_MODE){ (await rpc('pub_zone_totals')).forEach(s=>{z[(s.zone||'').toUpperCase()]=+s.lots;tot+=+s.lots;}); }
   else { (await api('shops?select=zone')).forEach(s=>{const k=(s.zone||'').toUpperCase();z[k]=(z[k]||0)+1;tot++;}); }
+  state.lotList = PUBLIC_MODE ? (await rpc('pub_lots')).map(s=>({lot_code:s.lot_code,zone:(s.zone||'').toUpperCase(),vacant:!!s.vacant}))
+    : (await api('shops?select=lot_code,zone,product,sort_order&order=sort_order.asc')).map(s=>({lot_code:s.lot_code,zone:(s.zone||'').toUpperCase(),vacant:(s.product||'').includes('ว่าง')}));
   state.zoneTotals=z; state.total=tot||TOTAL_LOTS_FALLBACK;
   const lastDate = PUBLIC_MODE ? await rpc('pub_latest_date')
     : (await api('receipts?select=paid_date&kind=eq.payment&order=paid_date.desc&limit=1'))[0]?.paid_date;
@@ -317,11 +391,11 @@ function logout(){ sess=null; try{sessionStorage.removeItem('sess');}catch(e){} 
 
 $('go').onclick=async()=>{ $('lerr').textContent=''; try{ await login($('u').value,$('p').value); show(true); await init(); }catch(e){ $('lerr').textContent=e.message; } };
 $('p').addEventListener('keydown',e=>{if(e.key==='Enter')$('go').click();});
-if(PUBLIC_MODE){ ['out','csv'].forEach(i=>$(i).classList.add('hide')); document.querySelector('section.card').classList.add('hide'); }
+if(PUBLIC_MODE){ ['out','csv'].forEach(i=>$(i).classList.add('hide')); $('rcpCard').classList.add('hide'); }
 $('out').onclick=logout; $('rf').onclick=load;
 $('mDay').onclick=()=>setMode('day'); $('mMonth').onclick=()=>setMode('month');
 $('dPick').onchange=e=>{state.day=e.target.value;load();}; $('mPick').onchange=e=>{state.month=e.target.value;load();};
-$('q').oninput=drawTable;
+$('q').oninput=drawTable; $('lq').oninput=()=>render(); $('lonly').onchange=()=>render();
 $('csv').onclick=()=>{
   const head=['เลขที่','สถานะ','วันที่','เวลา','โซน','ล็อก','ผู้ชำระ','ยอด','ชำระ','เงินสด','โอน','ค่าสะอาด','ค่าไฟ','ผู้เก็บ'];
   const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
