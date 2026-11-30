@@ -186,13 +186,28 @@ async function api(path){
 
 async function rpc(name,args){
   if(DEMO) return demoRpc(name,args);
-  const out=[]; const page=1000;
-  for(let from=0;;from+=page){
-    const r = await fetch(SUPABASE_URL+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json',
-      'Range-Unit':'items',Range:from+'-'+(from+page-1)},body:JSON.stringify(args||{})});
-    if(!r.ok) throw new Error('โหลดข้อมูลไม่สำเร็จ ('+r.status+') — ตรวจว่ารัน 04_public_dashboard.sql แล้ว');
-    const j = await r.json(); if(!Array.isArray(j)) return j;
-    out.push(...j); if(j.length<page) break;
+  const page=1000;
+  const call=async(from,withCount)=>{
+    const ctl=new AbortController(); const t=setTimeout(()=>ctl.abort(),30000);
+    try{
+      const h={apikey:SUPABASE_KEY,'Content-Type':'application/json','Range-Unit':'items',Range:from+'-'+(from+page-1)};
+      if(withCount) h.Prefer='count=exact';
+      const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/'+name,{method:'POST',headers:h,body:JSON.stringify(args||{}),signal:ctl.signal});
+      if(!r.ok) throw new Error('โหลดข้อมูลไม่สำเร็จ ('+r.status+') — ตรวจว่ารัน SQL ครบทุกไฟล์แล้ว');
+      return {j:await r.json(),cr:r.headers.get('Content-Range')};
+    }catch(e){ if(e.name==='AbortError') throw new Error('เซิร์ฟเวอร์ตอบช้าเกินไป กดปุ่ม "รีเฟรช" เพื่อลองใหม่'); throw e; }
+    finally{ clearTimeout(t); }
+  };
+  const first=await call(0,true);
+  if(!Array.isArray(first.j)) return first.j;
+  const out=first.j.slice();
+  if(first.j.length<page) return out;
+  const total=parseInt((first.cr||'').split('/')[1],10);
+  if(total>0){ // รู้จำนวนทั้งหมด -> ดึงหน้าที่เหลือพร้อมกัน
+    const froms=[]; for(let f=page;f<total;f+=page) froms.push(f);
+    (await Promise.all(froms.map(f=>call(f,false)))).forEach(x=>out.push(...x.j));
+  } else {
+    for(let f=page;;f+=page){ const x=await call(f,false); out.push(...x.j); if(x.j.length<page) break; }
   }
   return out;
 }
@@ -357,20 +372,24 @@ function drawTable(){
   $('tb').innerHTML = rows.map(r=>`<tr class="${r.status==='void'?'void':''}"><td>${state.mode==='month'?thDate(r.paid_date)+' ':''}${esc(r.paid_time)}</td><td>${esc(r.receipt_no)}</td><td>${esc(lotLabel(r))}</td><td>${esc(r.store_name)}</td><td class="n">${fmt(r.amount)}</td><td>${r.method==='TRANSFER'?'โอน':'เงินสด'}</td><td>${esc(r.collector)}</td></tr>`).join('')||'<tr><td colspan=7 class="muted">ไม่มีรายการ</td></tr>';
 }
 
-async function load(){
+let loadSeq=0, trendAt=0;
+async function load(force){
+  const seq=++loadSeq;
   $('msg').textContent='กำลังโหลด…';
   try{
     let from,to;
     if(state.mode==='day'){from=to=state.day;}
     else{const [y,m]=state.month.split('-').map(Number);from=state.month+'-01';to=ymd(new Date(y,m,0));}
     if(PUBLIC_MODE){
-      state.rows = await rpc('pub_receipts',{p_from:from,p_to:to});
-      state.trend = (await rpc('pub_trend',{p_days:90})).map(r=>({...r,kind:'payment',status:'active'}));
+      const needTrend = force===true || !state.trend || Date.now()-trendAt>300000;
+      const [rows,tr] = await Promise.all([rpc('pub_receipts',{p_from:from,p_to:to}), needTrend?rpc('pub_trend',{p_days:90}):null]);
+      if(seq!==loadSeq) return; // มีการเลือกวัน/เดือนใหม่แล้ว ทิ้งผลเก่า
+      state.rows=rows;
+      if(tr){ state.trend=tr.map(r=>({...r,kind:'payment',status:'active'})); trendAt=Date.now(); }
     } else {
     const cols='receipt_no,kind,status,paid_date,paid_time,zone,stall_id,lot_code,actual_lot,store_name,amount,method,cash_amount,transfer_amount,cleaning_fee,electricity_fee,collector';
-    state.rows = await api(`receipts?select=${cols}&paid_date=gte.${from}&paid_date=lte.${to}&order=paid_date.asc,paid_time.asc`);
-    const tf=new Date(); tf.setDate(tf.getDate()-90);
-    state.trend = await api(`receipts?select=paid_date,kind,status,amount&paid_date=gte.${ymd(tf)}&order=paid_date.asc`);
+    const [rows2,tr2] = await Promise.all([api(`receipts?select=${cols}&paid_date=gte.${from}&paid_date=lte.${to}&order=paid_date.asc,paid_time.asc`), (()=>{const tf=new Date(); tf.setDate(tf.getDate()-90); return api(`receipts?select=paid_date,kind,status,amount&paid_date=gte.${ymd(tf)}&order=paid_date.asc`);})()]);
+    if(seq!==loadSeq) return; state.rows=rows2; state.trend=tr2;
     }
     $('msg').textContent=''; $('stamp').textContent='อัปเดต '+new Date().toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'})+' น.';
     render();
@@ -379,13 +398,21 @@ async function load(){
 
 async function init(){
   const z={}; let tot=0;
-  if(PUBLIC_MODE){ (await rpc('pub_zone_totals')).forEach(s=>{z[(s.zone||'').toUpperCase()]=+s.lots;tot+=+s.lots;}); }
-  else { (await api('shops?select=zone')).forEach(s=>{const k=(s.zone||'').toUpperCase();z[k]=(z[k]||0)+1;tot++;}); }
-  state.lotList = PUBLIC_MODE ? (await rpc('pub_lots')).map(s=>({lot_code:s.lot_code,zone:(s.zone||'').toUpperCase(),vacant:!!s.vacant}))
-    : (await api('shops?select=lot_code,zone,product,sort_order&order=sort_order.asc')).map(s=>({lot_code:s.lot_code,zone:(s.zone||'').toUpperCase(),vacant:(s.product||'').includes('ว่าง')}));
+  let cached=null; try{ cached=JSON.parse(sessionStorage.getItem('sf_meta')||'null'); }catch(e){}
+  let zt,lots,lastDate;
+  if(PUBLIC_MODE){
+    [zt,lots,lastDate]=await Promise.all([ cached?cached.zt:rpc('pub_zone_totals'), cached?cached.lots:rpc('pub_lots'), rpc('pub_latest_date') ]);
+    if(!cached){ try{sessionStorage.setItem('sf_meta',JSON.stringify({zt,lots}));}catch(e){} }
+    zt.forEach(s=>{z[(s.zone||'').toUpperCase()]=+s.lots;tot+=+s.lots;});
+    state.lotList=lots.map(s=>({lot_code:s.lot_code,zone:(s.zone||'').toUpperCase(),vacant:!!s.vacant}));
+  } else {
+    const [sh,ld]=await Promise.all([ api('shops?select=lot_code,zone,product,sort_order&order=sort_order.asc'),
+      api('receipts?select=paid_date&kind=eq.payment&order=paid_date.desc&limit=1') ]);
+    sh.forEach(s=>{const k=(s.zone||'').toUpperCase();z[k]=(z[k]||0)+1;tot++;});
+    state.lotList=sh.map(s=>({lot_code:s.lot_code,zone:(s.zone||'').toUpperCase(),vacant:(s.product||'').includes('ว่าง')}));
+    lastDate=ld[0]?.paid_date;
+  }
   state.zoneTotals=z; state.total=tot||TOTAL_LOTS_FALLBACK;
-  const lastDate = PUBLIC_MODE ? await rpc('pub_latest_date')
-    : (await api('receipts?select=paid_date&kind=eq.payment&order=paid_date.desc&limit=1'))[0]?.paid_date;
   state.day = lastDate || ymd(new Date()); state.month = state.day.slice(0,7);
   $('dPick').value=state.day; $('mPick').value=state.month;
   await load();
@@ -398,7 +425,7 @@ function logout(){ sess=null; try{sessionStorage.removeItem('sess');}catch(e){} 
 $('go').onclick=async()=>{ $('lerr').textContent=''; try{ await login($('u').value,$('p').value); show(true); await init(); }catch(e){ $('lerr').textContent=e.message; } };
 $('p').addEventListener('keydown',e=>{if(e.key==='Enter')$('go').click();});
 if(PUBLIC_MODE){ ['out','csv'].forEach(i=>$(i).classList.add('hide')); $('rcpCard').classList.add('hide'); }
-$('out').onclick=logout; $('rf').onclick=load;
+$('out').onclick=logout; $('rf').onclick=()=>load(true);
 $('mDay').onclick=()=>setMode('day'); $('mMonth').onclick=()=>setMode('month');
 $('dPick').onchange=e=>{state.day=e.target.value;load();}; $('mPick').onchange=e=>{state.month=e.target.value;load();};
 $('q').oninput=drawTable; $('lq').oninput=()=>render(); $('lonly').onchange=()=>render();
