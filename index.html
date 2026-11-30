@@ -101,6 +101,7 @@ tr.void td{text-decoration:line-through;color:var(--text2)}
     <button id="rf">รีเฟรช</button><button id="csv">ดาวน์โหลด CSV</button><button id="out">ออกจากระบบ</button>
   </div>
 </header>
+<div class="lotbar" style="margin-bottom:12px"><b>เลือกโซน:</b><span id="zsel" class="ctl"></span><span class="muted" id="zhint"></span></div>
 <div id="msg" class="muted"></div>
 <section class="grid kpis" id="kpis"></section>
 <section class="grid two">
@@ -109,11 +110,11 @@ tr.void td{text-decoration:line-through;color:var(--text2)}
 </section>
 <section class="card" id="zoneRep" style="margin-bottom:12px">
   <h2>สรุปรายโซน (A B C D …) <span class="muted" style="font-weight:400;font-size:13px">ยอดเงิน และจำนวนล็อกที่เก็บได้ของแต่ละโซน</span></h2>
-  <div class="tw" style="max-height:none"><table><thead><tr><th>โซน</th><th class="n">ล็อกที่เก็บได้</th><th class="n">ล็อกทั้งหมด</th><th class="n">ยังไม่ได้เก็บ</th><th class="n">ยอดรวม (บาท)</th><th class="n">ค่าสะอาด</th><th class="n">ค่าไฟ</th><th class="n">เงินสด</th><th class="n">โอน</th><th class="n">เฉลี่ย/ล็อก</th></tr></thead><tbody id="zrb"></tbody></table></div>
+  <div class="tw" style="max-height:none"><table><thead><tr><th>โซน <span class="muted" style="font-weight:400">(กดเพื่อดูเฉพาะโซน)</span></th><th class="n">ล็อกที่เก็บได้</th><th class="n">ล็อกทั้งหมด</th><th class="n">ยังไม่ได้เก็บ</th><th class="n">ยอดรวม (บาท)</th><th class="n">ค่าสะอาด</th><th class="n">ค่าไฟ</th><th class="n">เงินสด</th><th class="n">โอน</th><th class="n">เฉลี่ย/ล็อก</th></tr></thead><tbody id="zrb"></tbody></table></div>
 </section>
 <section class="card" id="lotCard" style="margin-bottom:12px">
   <h2>แผนผังรายล็อก <span class="muted" id="lotHint" style="font-weight:400;font-size:13px"></span></h2>
-  <div class="lotbar"><span id="lzc" class="ctl"></span>
+  <div class="lotbar">
     <input type="search" id="lq" placeholder="ค้นหาเลขล็อก เช่น A-137">
     <label><input type="checkbox" id="lonly"> เฉพาะที่ยังไม่ได้เก็บ</label></div>
   <div class="lsum" id="lsum"></div><div id="lotgrid"></div>
@@ -242,7 +243,7 @@ function codesOf(r){
   const raw = r.lot_codes || r.actual_lot || r.lot_code || ((r.zone||'')+'-'+String(r.stall_id||'').padStart(3,'0'));
   return String(raw).split(',').map(norm).filter(Boolean);
 }
-let lotZone='ทั้งหมด';
+let zoneSel='ทั้งหมด';
 let state={lotList:[],mode:'day',day:null,month:null,rows:[],trend:[],zoneTotals:{},total:TOTAL_LOTS_FALLBACK};
 
 function tipBind(root){
@@ -256,7 +257,13 @@ function tipBind(root){
 }
 
 function render(){
-  const rows=state.rows, pays=rows.filter(isPay);
+  const allRows=state.rows, allPays=allRows.filter(isPay);
+  const rows= zoneSel==='ทั้งหมด'?allRows:allRows.filter(r=>zoneOf(r)===zoneSel), pays=rows.filter(isPay);
+  const TOT = zoneSel==='ทั้งหมด'?state.total:(state.zoneTotals[zoneSel]||0);
+  const zlist=['ทั้งหมด',...['A','B','C','D','E','F'].filter(z=>state.zoneTotals[z]||allPays.some(r=>zoneOf(r)===z))];
+  $('zsel').innerHTML=zlist.map(z=>`<button class="chip ${z===zoneSel?'on':''}" data-z="${z}">${z==='ทั้งหมด'?z:'โซน '+z}</button>`).join('');
+  $('zsel').querySelectorAll('button').forEach(b=>b.onclick=()=>{zoneSel=b.dataset.z;render();});
+  $('zhint').textContent= zoneSel==='ทั้งหมด'?'':'กำลังดูเฉพาะโซน '+zoneSel+' (กราฟแนวโน้มรายวันแสดงทุกโซน)';
   const amount=pays.reduce((s,r)=>s+(+r.amount||0),0);
   const lots=pays.reduce((s,r)=>s+lotsOf(r),0);
   const cash=pays.reduce((s,r)=>s+(+r.cash_amount||0),0), tr=pays.reduce((s,r)=>s+(+r.transfer_amount||0),0);
@@ -264,10 +271,10 @@ function render(){
   const status=rows.filter(r=>r.kind==='status' && r.status!=='void');
   const vacant=status.filter(r=>(r.method||'').includes('ว่าง')).length, leave=status.filter(r=>(r.method||'').includes('ลา')).length;
   const days=new Set(pays.map(r=>r.paid_date)).size;
-  const rate=state.total? lots/(state.total*Math.max(days,1)) : 0;
+  const rate=TOT? lots/(TOT*Math.max(days,1)) : 0;
   $('kpis').innerHTML = `
    <div class="card kpi hero"><small>ยอดเงินที่เก็บได้</small><b>${fmt(amount)} บาท</b><span>${state.mode==='day'?thDate(state.day):'เดือน '+new Date(state.month+'-01').toLocaleDateString('th-TH',{month:'long',year:'numeric'})} · ${fmt(pays.length)} ใบเสร็จ</span></div>
-   <div class="card kpi"><small>จำนวนล็อกที่เก็บได้</small><b>${fmt(lots)}</b><span>จาก ${fmt(state.total)} ล็อก${state.mode==='day'?` (${(rate*100).toFixed(1)}%)`:' ต่อวันตลาด'}</span></div>
+   <div class="card kpi"><small>จำนวนล็อกที่เก็บได้</small><b>${fmt(lots)}</b><span>จาก ${fmt(TOT)} ล็อก${state.mode==='day'?` (${(rate*100).toFixed(1)}%)`:' ต่อวันตลาด'}</span></div>
    <div class="card kpi"><small>ค่ารักษาความสะอาด</small><b>${fmt(clean)}</b><span>บาท</span></div>
    <div class="card kpi"><small>ค่าบำรุงไฟฟ้า</small><b>${fmt(elec)}</b><span>บาท</span></div>
    <div class="card kpi"><small>เงินสด / โอน</small><b style="font-size:22px">${fmt(cash)} / ${fmt(tr)}</b><span>บาท</span></div>
@@ -275,7 +282,7 @@ function render(){
    <div class="card kpi"><small>ล็อกว่าง / แจ้งลา</small><b>${fmt(vacant)} / ${fmt(leave)}</b><span>ล็อก</span></div>`;
 
   // โซน
-  const zs=['A','B','C','D','E','F'].filter(z=>state.zoneTotals[z]||pays.some(r=>zoneOf(r)===z));
+  const zs=['A','B','C','D','E','F'].filter(z=>(state.zoneTotals[z]||pays.some(r=>zoneOf(r)===z)) && (zoneSel==='ทั้งหมด'||z===zoneSel));
   const zl={}; pays.forEach(r=>{zl[zoneOf(r)]=(zl[zoneOf(r)]||0)+lotsOf(r);});
   const zdays=Math.max(days,1);
   $('zones').innerHTML = zs.map(z=>{const tot=(state.zoneTotals[z]||0)*zdays, v=zl[z]||0, p=tot?Math.min(v/tot,1):0;
@@ -302,11 +309,12 @@ function render(){
    <div class="lg"><span><span class="dot" style="background:var(--s1)"></span>เงินสด <b>${fmt(cash)}</b> (${Math.round(cash/tot*100)}%)</span><span><span class="dot" style="background:var(--s2)"></span>โอน <b>${fmt(tr)}</b> (${Math.round(tr/tot*100)}%)</span></div>`;
 
   const zr={}; const days2=Math.max(days,1);
-  pays.forEach(r=>{const z=zoneOf(r); const o=zr[z]||(zr[z]={l:0,a:0,c:0,e:0,ca:0,t:0}); o.l+=lotsOf(r);o.a+=+r.amount||0;o.c+=+r.cleaning_fee||0;o.e+=+r.electricity_fee||0;o.ca+=+r.cash_amount||0;o.t+=+r.transfer_amount||0;});
+  allPays.forEach(r=>{const z=zoneOf(r); const o=zr[z]||(zr[z]={l:0,a:0,c:0,e:0,ca:0,t:0}); o.l+=lotsOf(r);o.a+=+r.amount||0;o.c+=+r.cleaning_fee||0;o.e+=+r.electricity_fee||0;o.ca+=+r.cash_amount||0;o.t+=+r.transfer_amount||0;});
   const zk=[...new Set([...['A','B','C','D','E','F'].filter(z=>state.zoneTotals[z]||zr[z]),...Object.keys(zr)])];
   const T={l:0,a:0,c:0,e:0,ca:0,t:0,n:0};
-  const line=(name,o,n,b)=>`<tr${b?' style="font-weight:700"':''}><td>${name}</td><td class="n">${fmt(o.l)}</td><td class="n">${fmt(n)}</td><td class="n">${fmt(Math.max(n-o.l,0))}</td><td class="n">${fmt(o.a)}</td><td class="n">${fmt(o.c)}</td><td class="n">${fmt(o.e)}</td><td class="n">${fmt(o.ca)}</td><td class="n">${fmt(o.t)}</td><td class="n">${o.l?fmt(o.a/o.l):0}</td></tr>`;
-  $('zrb').innerHTML=zk.map(z=>{const o=zr[z]||{l:0,a:0,c:0,e:0,ca:0,t:0}, n=(state.zoneTotals[z]||0)*days2; Object.keys(o).forEach(k=>T[k]+=o[k]); T.n+=n; return line('โซน '+z,o,n,false);}).join('')+line('รวมทั้งหมด',T,T.n,true);
+  const line=(name,o,n,b,z)=>`<tr${b?' style="font-weight:700"':` data-z="${z}" style="cursor:pointer${z===zoneSel?';background:var(--grid)':''}"`}><td>${name}</td><td class="n">${fmt(o.l)}</td><td class="n">${fmt(n)}</td><td class="n">${fmt(Math.max(n-o.l,0))}</td><td class="n">${fmt(o.a)}</td><td class="n">${fmt(o.c)}</td><td class="n">${fmt(o.e)}</td><td class="n">${fmt(o.ca)}</td><td class="n">${fmt(o.t)}</td><td class="n">${o.l?fmt(o.a/o.l):0}</td></tr>`;
+  $('zrb').innerHTML=zk.map(z=>{const o=zr[z]||{l:0,a:0,c:0,e:0,ca:0,t:0}, n=(state.zoneTotals[z]||0)*days2; Object.keys(o).forEach(k=>T[k]+=o[k]); T.n+=n; return line('โซน '+z,o,n,false,z);}).join('')+line('รวมทั้งหมด',T,T.n,true);
+  $('zrb').querySelectorAll('tr[data-z]').forEach(tr=>tr.onclick=()=>{zoneSel=(zoneSel===tr.dataset.z)?'ทั้งหมด':tr.dataset.z;render();});
   drawLots(pays,status); drawTable(); tipBind(document);
 }
 
@@ -318,18 +326,16 @@ function drawLots(pays,status){
   const lv={}, vc={}; status.forEach(r=>codesOf(r).forEach(c=>{ if((r.method||'').includes('ลา')) lv[c]=1; else if((r.method||'').includes('ว่าง')) vc[c]=1; }));
   const q=norm($('lq').value), only=$('lonly').checked;
   const zs=['ทั้งหมด',...['A','B','C','D','E','F'].filter(z=>list.some(l=>l.zone===z))];
-  $('lzc').innerHTML=zs.map(z=>`<button class="chip ${z===lotZone?'on':''}" data-z="${z}">${z==='ทั้งหมด'?z:'โซน '+z}</button>`).join('');
-  $('lzc').querySelectorAll('button').forEach(b=>b.onclick=()=>{lotZone=b.dataset.z;drawLots(pays,status);tipBind($('lotCard'));});
   let nPaid=0,nVac=0,nLv=0,nNone=0; const known=new Set(list.map(l=>norm(l.lot_code)));
   const cells=list.map(l=>{const c=norm(l.lot_code), o=info[c];
     const st = o?'paid': lv[c]?'lv': (vc[c]||l.vacant)?'vac':'none';
-    if(lotZone==='ทั้งหมด'||l.zone===lotZone){ if(st==='paid')nPaid++; else if(st==='lv')nLv++; else if(st==='vac')nVac++; else nNone++; }
+    if(zoneSel==='ทั้งหมด'||l.zone===zoneSel){ if(st==='paid')nPaid++; else if(st==='lv')nLv++; else if(st==='vac')nVac++; else nNone++; }
     return {l,c,o,st}; });
   const extra=Object.keys(info).filter(c=>!known.has(c)).length;
   $('lsum').innerHTML=`<span><span class="dot" style="background:var(--seq)"></span>${month?'เก็บได้อย่างน้อย 1 ครั้ง':'เก็บแล้ว'} <b>${fmt(nPaid)}</b></span><span><span class="dot" style="background:var(--grid);border:1px solid var(--text2)"></span>ยังไม่ได้เก็บ <b>${fmt(nNone)}</b></span><span><span class="dot" style="border:1px dashed var(--text2)"></span>ว่าง <b>${fmt(nVac)}</b></span><span><span class="dot" style="background:var(--s2)"></span>แจ้งลา <b>${fmt(nLv)}</b></span>`+(extra?`<span class="muted">(มี ${extra} ล็อกจากบิลเก่าที่จับคู่ไม่ได้)</span>`:'');
   $('lotHint').textContent = month?'· ตัวเลข = จำนวนครั้งที่เก็บได้ในเดือนนี้':'· ✓ = เก็บแล้ว · ล = แจ้งลา · เส้นประ = ว่าง';
   const out=[];
-  zs.slice(1).forEach(z=>{ if(lotZone!=='ทั้งหมด'&&lotZone!==z) return;
+  zs.slice(1).forEach(z=>{ if(zoneSel!=='ทั้งหมด'&&zoneSel!==z) return;
     const items=cells.filter(x=>x.l.zone===z && (!only||x.st==='none') && (!q||x.c.includes(q)));
     if(!items.length) return;
     const zp=items.filter(x=>x.st==='paid').length;
