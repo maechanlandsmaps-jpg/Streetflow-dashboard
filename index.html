@@ -103,6 +103,7 @@ tr.void td{text-decoration:line-through;color:var(--text2)}
 </header>
 <div class="lotbar" style="margin-bottom:12px"><b>เลือกโซน:</b><span id="zsel" class="ctl"></span><span class="muted" id="zhint"></span></div>
 <div id="msg" class="muted"></div>
+<div id="formula" style="margin:0 0 10px"></div>
 <div id="verify" style="font-size:14px;margin:0 0 10px"></div>
 <section class="grid kpis" id="kpis"></section>
 <section class="grid two">
@@ -245,7 +246,8 @@ function demoApi(path){
 }
 
 /* ===== คำนวณ ===== */
-const lotsOf = r => { if(typeof r.lots==='number') return r.lots; const a=(r.actual_lot||'').split(',').map(s=>s.trim()).filter(Boolean); return a.length||1; };
+const lampsOf = r => r.kind!=='payment'?0:(typeof r.lamps==='number'?r.lamps:Math.round((+r.electricity_fee||0)/10));
+const lotsOf = r => { if(r.kind==='payment' && +r.cleaning_fee>0) return Math.round(r.cleaning_fee/30); if(typeof r.lots==='number') return r.lots; const a=(r.actual_lot||'').split(',').map(s=>s.trim()).filter(Boolean); return a.length||1; };
 const isPay = r => r.kind==='payment' && r.status!=='void';
 const lotLabel = r => r.actual_lot || r.lot_code || ((r.zone||'')+(r.stall_id?'-'+r.stall_id:''));
 function zoneOf(r){ const z=(r.zone||'').toUpperCase(); return 'ABCDEF'.includes(z)&&z?z:'ทั่วไป'; }
@@ -281,18 +283,20 @@ function render(){
   $('zsel').querySelectorAll('button').forEach(b=>b.onclick=()=>{zoneSel=b.dataset.z;render();});
   $('zhint').textContent= zoneSel==='ทั้งหมด'?'':'กำลังดูเฉพาะโซน '+zoneSel+' (กราฟแนวโน้มรายวันแสดงทุกโซน)';
   const amount=pays.reduce((s,r)=>s+(+r.amount||0),0);
-  const lots=pays.reduce((s,r)=>s+lotsOf(r),0);
+  const lots=pays.reduce((s,r)=>s+lotsOf(r),0), lamps=pays.reduce((s,r)=>s+lampsOf(r),0);
   const cash=pays.reduce((s,r)=>s+(+r.cash_amount||0),0), tr=pays.reduce((s,r)=>s+(+r.transfer_amount||0),0);
   const clean=pays.reduce((s,r)=>s+(+r.cleaning_fee||0),0), elec=pays.reduce((s,r)=>s+(+r.electricity_fee||0),0);
   const status=rows.filter(r=>r.kind==='status' && r.status!=='void');
   const vacant=status.filter(r=>(r.method||'').includes('ว่าง')).length, leave=status.filter(r=>(r.method||'').includes('ลา')).length;
   const days=new Set(pays.map(r=>r.paid_date)).size;
   const rate=TOT? lots/(TOT*Math.max(days,1)) : 0;
+  { const f=lots*30+lamps*10, ok=Math.abs(f-amount)<1;
+    $('formula').innerHTML = `<div class="card" style="padding:10px 14px;border-left:4px solid ${ok?'#2a9d5c':'#d62f2f'}"><b>ตรวจสูตรยอดเงิน:</b> ${fmt(lots)} ล็อก × 30 + ${fmt(lamps)} ดวง × 10 = <b>${fmt(f)}</b> บาท ${ok?'<span style="color:#2a9d5c">✓ ตรงกับยอดเก็บ</span>':`<span class="err">⚠ ไม่ตรงกับยอดเก็บ ${fmt(amount)} (ต่าง ${fmt(Math.abs(amount-f))})</span>`}</div>`; }
   $('kpis').innerHTML = `
    <div class="card kpi hero"><small>ยอดเงินที่เก็บได้</small><b>${fmt(amount)} บาท</b><span>${state.mode==='day'?thDate(state.day):'เดือน '+new Date(state.month+'-01').toLocaleDateString('th-TH',{month:'long',year:'numeric'})} · ${fmt(pays.length)} ใบเสร็จ</span></div>
    <div class="card kpi"><small>จำนวนล็อกที่เก็บได้</small><b>${fmt(lots)}</b><span>จาก ${fmt(TOT)} ล็อก${state.mode==='day'?` (${(rate*100).toFixed(1)}%)`:' ต่อวันตลาด'}</span></div>
    <div class="card kpi"><small>ค่ารักษาความสะอาด</small><b>${fmt(clean)}</b><span>บาท</span></div>
-   <div class="card kpi"><small>ค่าบำรุงไฟฟ้า</small><b>${fmt(elec)}</b><span>บาท</span></div>
+   <div class="card kpi"><small>ค่าบำรุงไฟฟ้า</small><b>${fmt(elec)}</b><span>บาท · ${fmt(lamps)} ดวง</span></div>
    <div class="card kpi"><small>เงินสด / โอน</small><b style="font-size:22px">${fmt(cash)} / ${fmt(tr)}</b><span>บาท</span></div>
    <div class="card kpi"><small>เฉลี่ยต่อล็อก</small><b>${lots?fmt(amount/lots):0}</b><span>บาท / ล็อก</span></div>
    <div class="card kpi"><small>ล็อกว่าง / แจ้งลา</small><b>${fmt(vacant)} / ${fmt(leave)}</b><span>ล็อก</span></div>`;
